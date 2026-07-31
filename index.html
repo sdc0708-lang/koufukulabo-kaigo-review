@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#276b5d">
+<meta name="description" content="介護認定審査会の下読みで、区分変更・区分低下など議論を要するケースを優先して確認するための補助ツールです。">
+<title>介護認定審査会 下読みトリアージ Ver.1.0.0</title>
+<style>
+:root{
+  --bg:#f3f7f5;--card:#fff;--text:#17211d;--muted:#4f625a;--line:#cddbd5;
+  --accent:#276b5d;--accent2:#174d42;--soft:#e7f2ef;
+  --red:#922f2f;--redbg:#fff0ef;--yellow:#845400;--yellowbg:#fff6de;
+  --green:#246b45;--greenbg:#edf8f1;--shadow:0 7px 24px rgba(22,53,45,.07)
+}
+*{box-sizing:border-box}
+html{font-size:17px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;font-weight:500;line-height:1.6}
+button,select,input,textarea{font:inherit}
+button{touch-action:manipulation}
+main{max-width:860px;margin:auto;padding:14px 14px 48px}
+.brand{display:flex;align-items:center;gap:13px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.logo{display:grid;place-items:center;width:62px;height:62px;border-radius:17px;background:var(--accent);color:#fff;font-size:30px;font-weight:900;flex:none}
+h1{font-size:1.22rem;line-height:1.35;margin:0 0 3px;font-weight:900}
+.version{font-size:.78rem;color:var(--muted);font-weight:800}
+.notice{margin:13px 0;padding:13px 14px;border:1px solid #e1c879;border-left:6px solid #c48b1f;background:#fff9e8;border-radius:14px;font-size:.88rem}
+.notice strong{color:#6b4300}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:15px 0 8px}
+.step{font-weight:900}.muted{color:var(--muted);font-size:.84rem}
+.progress{height:9px;background:#dce7e2;border-radius:999px;overflow:hidden;margin-bottom:15px}
+.progress>div{height:100%;width:33.333%;background:var(--accent);transition:.2s}
+.card,.result-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;margin-bottom:14px;box-shadow:var(--shadow)}
+h2{font-size:1.05rem;margin:0 0 11px;font-weight:900}
+h3{font-size:.96rem;margin:15px 0 7px;font-weight:900}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.choice{position:relative}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice span{min-height:52px;display:flex;align-items:center;justify-content:center;padding:8px;border:2px solid var(--line);border-radius:13px;text-align:center;background:#fff;font-weight:700}
+.choice input:checked+span{border-color:var(--accent);background:var(--soft);color:var(--accent2);font-weight:900}
+.choice input:focus-visible+span{outline:3px solid rgba(39,107,93,.24)}
+label.field{display:block;font-weight:800;margin-top:10px}
+select,input[type="text"]{width:100%;margin-top:5px;padding:12px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--text)}
+.service{border:1px solid var(--line);border-radius:15px;padding:13px;margin:10px 0;background:#fbfdfc}
+.checkline{display:flex;gap:10px;align-items:flex-start;font-weight:900}
+.checkline input{width:23px;height:23px;accent-color:var(--accent);flex:none;margin-top:2px}
+.service-details{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+button{border-radius:13px;padding:13px 15px;font-weight:900;cursor:pointer}
+.primary{width:100%;border:0;background:var(--accent);color:#fff}
+.primary:hover{background:var(--accent2)}
+.secondary{background:#fff;color:var(--text);border:2px solid var(--line)}
+.primary:disabled{opacity:.4;cursor:not-allowed}
+.hidden{display:none!important}
+.callout{border-radius:17px;padding:17px;border:1px solid var(--line);background:#fff;margin-bottom:14px}
+.callout.red{background:var(--redbg);border-color:#deb0ac}
+.callout.yellow{background:var(--yellowbg);border-color:#e2c776}
+.callout.green{background:var(--greenbg);border-color:#b9d8c4}
+.badge{display:inline-block;padding:4px 9px;border-radius:999px;color:#fff;font-size:.76rem;font-weight:900}
+.badge.red{background:var(--red)}.badge.yellow{background:var(--yellow)}.badge.green{background:var(--green)}
+.big{font-size:1.32rem;font-weight:900;margin:7px 0}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:14px}
+.metric{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.metric span{display:block;color:var(--muted);font-size:.76rem;font-weight:800}
+.metric b{display:block;font-size:1rem;margin-top:3px}
+.priority-list{display:grid;gap:9px}
+.priority-item{border:1px solid var(--line);border-left-width:6px;border-radius:13px;padding:11px 12px;background:#fff}
+.priority-item.red{border-left-color:var(--red)}.priority-item.yellow{border-left-color:var(--yellow)}.priority-item.green{border-left-color:var(--green)}
+.memo-box{background:#fff;border:3px solid var(--accent);border-radius:17px;padding:15px;margin-bottom:14px}
+.memo-label{font-size:.79rem;color:var(--muted);font-weight:900}
+.memo-text{font-size:1.38rem;font-weight:900;line-height:1.35;margin:8px 0}
+.copy-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.copy-status{font-size:.76rem;color:var(--green);min-height:1.3em;margin-top:5px}
+.question-list{padding-left:1.25rem;margin:0}.question-list li{margin:.45rem 0}
+.disclaimer{font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:13px;padding:12px;background:#fff}
+footer{margin-top:25px;padding-top:16px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:.75rem}
+footer b{color:var(--text)}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){
+  html{font-size:16px}.service-details,.metrics,.copy-grid{grid-template-columns:1fr}
+  .brand{align-items:flex-start}.logo{width:54px;height:54px;font-size:26px}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="brand">
+  <div class="logo" aria-hidden="true">介</div>
+  <div>
+    <h1>介護認定審査会 下読みトリアージ</h1>
+    <div class="version">口福Labo presents｜Ver.1.0.0</div>
+  </div>
+</header>
+
+<div class="notice">
+  <strong>下読みの優先順位を補助するツールです。</strong><br>
+  判定そのものを行うものではありません。最終判断は、認定調査票・特記事項・主治医意見書と合議に基づいてください。入力内容は端末外へ送信・保存されません。
+</div>
+
+<div class="toolbar">
+  <div><span id="stepLabel" class="step">1. 基本情報</span><div class="muted">ケース番号や氏名は入力不要です</div></div>
+  <button id="resetBtn" class="secondary" type="button">最初から</button>
+</div>
+<div class="progress" aria-label="進捗"><div id="progressBar"></div></div>
+
+<section id="step1">
+  <div class="card">
+    <h2>申請区分</h2>
+    <div class="grid">
+      <label class="choice"><input type="radio" name="application" value="更新申請"><span>更新申請</span></label>
+      <label class="choice"><input type="radio" name="application" value="区分変更申請"><span>区分変更申請</span></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>前回認定</h2>
+    <div id="previousLevels" class="grid"></div>
+  </div>
+  <div class="card">
+    <h2>今回の一次判定</h2>
+    <div id="newLevels" class="grid"></div>
+  </div>
+  <button id="toStep2" class="primary" type="button" disabled>生活状況・サービスへ</button>
+</section>
+
+<section id="step2" class="hidden">
+  <div class="card">
+    <h2>生活上の確認ポイント</h2>
+    <div class="grid">
+      <label class="choice"><input type="checkbox" name="context" value="独居"><span>独居</span></label>
+      <label class="choice"><input type="checkbox" name="context" value="介護者負担"><span>介護者負担</span></label>
+      <label class="choice"><input type="checkbox" name="context" value="認知・判断"><span>認知・判断</span></label>
+      <label class="choice"><input type="checkbox" name="context" value="状態変化"><span>状態変化</span></label>
+      <label class="choice"><input type="checkbox" name="context" value="夜間対応"><span>夜間対応</span></label>
+      <label class="choice"><input type="checkbox" name="context" value="医療処置"><span>医療処置</span></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>現在利用しているサービス</h2>
+    <p class="muted">該当するものだけ選び、必要に応じて重要度を指定します。</p>
+    <div id="services"></div>
+  </div>
+  <div class="actions">
+    <button id="back1" class="secondary" type="button">戻る</button>
+    <button id="showResult" class="primary" type="button">結果を表示</button>
+  </div>
+</section>
+
+<section id="step3" class="hidden">
+  <div id="mainResult" class="callout"></div>
+  <div class="metrics">
+    <div class="metric"><span>申請区分</span><b id="aOut"></b></div>
+    <div class="metric"><span>前回認定</span><b id="pOut"></b></div>
+    <div class="metric"><span>今回一次判定</span><b id="nOut"></b></div>
+  </div>
+  <div class="memo-box">
+    <div class="memo-label">審査会資料への短いメモ案</div>
+    <div id="memoText" class="memo-text"></div>
+    <div class="copy-grid">
+      <button id="copyMemo" class="primary" type="button">短いメモをコピー</button>
+      <button id="copySummary" class="secondary" type="button">確認内容をコピー</button>
+    </div>
+    <div id="copyStatus" class="copy-status"></div>
+  </div>
+  <div class="result-card">
+    <h2>優先して見る理由</h2>
+    <div id="priorityReasons" class="priority-list"></div>
+  </div>
+  <div class="result-card">
+    <h2>二次判定での議論の入口</h2>
+    <ul id="questions" class="question-list"></ul>
+  </div>
+  <div class="disclaimer">
+    本ツールの表示は制度上の利用可否や要介護度を確定するものではありません。自治体ごとの総合事業、例外給付、支給限度額、暫定利用等の取扱いは、審査会事務局・保険者へ確認してください。
+  </div>
+  <div class="actions">
+    <button id="back2" class="secondary" type="button">入力を見直す</button>
+    <button id="again" class="primary" type="button">別のケースを確認</button>
+  </div>
+</section>
+
+<footer>
+  <b>介護認定審査会 下読みトリアージ Ver.1.0.0</b><br>
+  企画：澁谷歯科医院／口福Labo<br>
+  © 2026 Koufuku Labo
+</footer>
+</main>
+
+<script>
+'use strict';
+
+const levels = ['非該当','要支援1','要支援2','要介護1','要介護2','要介護3','要介護4','要介護5'];
+
+const serviceDefs = [
+  {id:'homehelp', name:'訪問介護（ホームヘルプ）', support:'総合事業への組替えや内容・回数を確認', risk:'yellow'},
+  {id:'day', name:'通所介護（デイサービス）', support:'総合事業への組替え、利用頻度、入浴等の目的を確認', risk:'yellow'},
+  {id:'short', name:'短期入所生活介護（ショートステイ）', support:'利用日数、介護者休息、他サービスとの組合せを確認', risk:'yellow'},
+  {id:'nurse', name:'訪問看護', support:'介護予防サービス、医療保険との関係、必要性を確認', risk:'green'},
+  {id:'rehab', name:'訪問・通所リハビリテーション', support:'介護予防サービスへの移行と継続目的を確認', risk:'green'},
+  {id:'wheelchair', name:'福祉用具貸与（車いす等）', support:'軽度者の例外給付、基本調査・医師所見等を確認', risk:'red'},
+  {id:'lift', name:'福祉用具貸与（移動用リフト等）', support:'軽度者の例外給付と移乗状況を確認', risk:'red'},
+  {id:'sensor', name:'福祉用具貸与（徘徊感知機器）', support:'軽度者の例外給付、認知症状態と移動能力を確認', risk:'red'},
+  {id:'group', name:'認知症対応型共同生活介護（グループホーム）', support:'要支援1では対象外となるため居住継続への影響を確認', risk:'red'},
+  {id:'kantaki', name:'看護小規模多機能型居宅介護', support:'要支援では原則対象外となるため継続への影響を確認', risk:'red'},
+  {id:'small', name:'小規模多機能型居宅介護', support:'介護予防型への変更と事業所指定を確認', risk:'yellow'},
+  {id:'facility', name:'施設・居住系サービス', support:'入居・居住継続や契約への影響を確認', risk:'red'}
+];
+
+const state = {application:'', previous:'', next:'', contexts:[], services:[]};
+
+function radioChoices(containerId, name) {
+  const root = document.getElementById(containerId);
+  levels.forEach(level => {
+    const label = document.createElement('label');
+    label.className = 'choice';
+    label.innerHTML = `<input type="radio" name="${name}" value="${level}"><span>${level}</span>`;
+    root.appendChild(label);
+  });
+}
+
+function renderServices(){
+  const root = document.getElementById('services');
+  serviceDefs.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'service';
+    div.innerHTML = `
+      <label class="checkline">
+        <input type="checkbox" class="service-check" value="${s.id}">
+        <span>${s.name}</span>
+      </label>
+      <div class="service-details hidden">
+        <label class="field">重要度
+          <select class="importance">
+            <option value="補助的">補助的</option>
+            <option value="生活維持に重要" selected>生活維持に重要</option>
+            <option value="中止・減量で生活困難">中止・減量で生活困難</option>
+          </select>
+        </label>
+        <label class="field">主な目的
+          <select class="purpose">
+            <option>未選択</option><option>入浴</option><option>食事</option><option>排泄</option>
+            <option>移動</option><option>服薬</option><option>見守り</option><option>認知症対応</option>
+            <option>医療処置</option><option>機能訓練</option><option>介護者休息</option><option>住環境</option>
+          </select>
+        </label>`;
+    root.appendChild(div);
+    const check = div.querySelector('.service-check');
+    check.addEventListener('change', () => div.querySelector('.service-details').classList.toggle('hidden', !check.checked));
+  });
+}
+
+function selected(name){ return document.querySelector(`input[name="${name}"]:checked`)?.value || ''; }
+function levelIndex(v){ return levels.indexOf(v); }
+
+function updateStep1Button(){
+  document.getElementById('toStep2').disabled = !(selected('application') && selected('previous') && selected('next'));
+}
+
+function go(step){
+  ['step1','step2','step3'].forEach((id,i)=>document.getElementById(id).classList.toggle('hidden', i !== step-1));
+  const labels = ['1. 基本情報','2. 生活状況・サービス','3. 確認結果'];
+  document.getElementById('stepLabel').textContent = labels[step-1];
+  document.getElementById('progressBar').style.width = `${step*33.333}%`;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function collect(){
+  state.application = selected('application');
+  state.previous = selected('previous');
+  state.next = selected('next');
+  state.contexts = [...document.querySelectorAll('input[name="context"]:checked')].map(x=>x.value);
+  state.services = [...document.querySelectorAll('.service')].filter(x=>x.querySelector('.service-check').checked).map(x=>{
+    const def = serviceDefs.find(d=>d.id===x.querySelector('.service-check').value);
+    return {...def, importance:x.querySelector('.importance').value, purpose:x.querySelector('.purpose').value};
+  });
+}
+
+function riskScore(s){
+  let v = s.risk==='red' ? 3 : s.risk==='yellow' ? 2 : 1;
+  if(s.importance==='中止・減量で生活困難') v += 2;
+  if(s.importance==='生活維持に重要') v += 1;
+  return v;
+}
+
+function buildResult(){
+  collect();
+  const delta = levelIndex(state.next) - levelIndex(state.previous);
+  const lowered = delta < 0;
+  const raised = delta > 0;
+  const change = state.application === '区分変更申請';
+  const risky = [...state.services].sort((a,b)=>riskScore(b)-riskScore(a));
+
+  let tone='green', badge='通常確認', headline='大きな区分変化はありません';
+  if(change || delta <= -2 || risky.some(s=>riskScore(s)>=5)){
+    tone='red'; badge='優先確認'; headline='特記事項・主治医意見書を優先して確認';
+  } else if(lowered || risky.length || state.contexts.length){
+    tone='yellow'; badge='要確認'; headline='生活への影響を確認して議論へ';
+  }
+  const main = document.getElementById('mainResult');
+  main.className = `callout ${tone}`;
+  main.innerHTML = `<span class="badge ${tone}">${badge}</span><div class="big">${headline}</div>
+    <div>${change?'区分変更申請です。申請理由と現在の状態像の整合を確認してください。':
+    lowered?'前回認定より一次判定が低下しています。サービスだけでなく、介護の手間を示す具体的記載を確認してください。':
+    raised?'前回認定より一次判定が上昇しています。状態変化と介護の手間の根拠を確認してください。':
+    '前回認定と一次判定は同区分です。警告要因がある場合は該当箇所を確認してください。'}</div>`;
+
+  document.getElementById('aOut').textContent=state.application;
+  document.getElementById('pOut').textContent=state.previous;
+  document.getElementById('nOut').textContent=state.next;
+
+  const reasons=[];
+  if(change) reasons.push({c:'red',t:'区分変更：申請理由と現在の状態変化を確認'});
+  if(delta<=-2) reasons.push({c:'red',t:`二段階以上低下：${state.previous} → ${state.next}`});
+  else if(lowered) reasons.push({c:'yellow',t:`区分低下：${state.previous} → ${state.next}`});
+  if(state.contexts.includes('認知・判断')) reasons.push({c:'red',t:'認知・判断：特記事項と主治医意見書の整合を確認'});
+  if(state.contexts.includes('状態変化')) reasons.push({c:'yellow',t:'状態変化：短期間の変動や再評価の必要性を確認'});
+  if(state.contexts.includes('独居')) reasons.push({c:'yellow',t:'独居：サービス減量時に生活が成立するか確認'});
+  if(state.contexts.includes('介護者負担')) reasons.push({c:'yellow',t:'介護者負担：継続可能性と休息支援を確認'});
+  risky.forEach(s=>reasons.push({c:s.risk,t:`${s.name}：${s.support}（${s.importance}）`}));
+  if(!reasons.length) reasons.push({c:'green',t:'警告要因の選択はありません。通常どおり資料全体を確認してください。'});
+  document.getElementById('priorityReasons').innerHTML = reasons.map(r=>`<div class="priority-item ${r.c}">${r.t}</div>`).join('');
+
+  const q=[];
+  q.push('一次判定を変更する場合、特記事項または主治医意見書に具体的な根拠があるか。');
+  if(change) q.push('区分変更申請に至った具体的な状態変化は、資料上どこに示されているか。');
+  if(lowered) q.push('区分低下後も、現在の生活・介護体制と主要サービスを維持できるか。');
+  if(state.contexts.includes('認知・判断')) q.push('認知機能の低下が、介護予防サービス等の適切な利用理解に影響していないか。');
+  if(state.contexts.includes('状態変化')) q.push('概ね6か月以内の再評価を要するような不安定性がないか。');
+  if(risky.length) q.push('制度上の対象、例外給付、総合事業への組替え等を事務局へ確認する必要がないか。');
+  q.push('サービスの必要性ではなく、介護の手間を示す具体的事実に基づいて議論できているか。');
+  document.getElementById('questions').innerHTML=q.map(x=>`<li>${x}</li>`).join('');
+
+  const memoParts=[];
+  if(change) memoParts.push('区変理由？');
+  if(delta<=-2) memoParts.push('大幅低下？');
+  else if(lowered) memoParts.push('低下根拠？');
+  if(state.contexts.includes('認知・判断')) memoParts.push('認知ないの？');
+  if(state.contexts.includes('状態変化')) memoParts.push('状態変化？');
+  if(state.contexts.includes('独居')) memoParts.push('独居維持？');
+  if(state.contexts.includes('介護者負担')) memoParts.push('介護力？');
+  if(risky.some(s=>s.risk==='red')) memoParts.push('サービス継続？');
+  else if(risky.length) memoParts.push('サービス影響？');
+  document.getElementById('memoText').textContent = memoParts.length ? memoParts.join('／') : '通常確認';
+
+  state.summary = [
+    `【介護認定審査会 下読みメモ】`,
+    `申請区分：${state.application}`,
+    `前回認定：${state.previous}`,
+    `今回一次判定：${state.next}`,
+    `短いメモ：${document.getElementById('memoText').textContent}`,
+    state.contexts.length ? `生活上の確認：${state.contexts.join('、')}` : '',
+    state.services.length ? `利用サービス：${state.services.map(s=>`${s.name}（${s.importance}／${s.purpose}）`).join('、')}` : '',
+    `※判定補助ではなく下読みの優先順位付け。最終判断は資料と合議に基づく。`
+  ].filter(Boolean).join('\n');
+}
+
+async function copyText(text, message){
+  try{
+    await navigator.clipboard.writeText(text);
+  }catch(e){
+    const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+  }
+  document.getElementById('copyStatus').textContent=message;
+}
+
+function resetAll(){
+  document.querySelectorAll('input').forEach(x=>x.checked=false);
+  document.querySelectorAll('.service-details').forEach(x=>x.classList.add('hidden'));
+  document.querySelectorAll('.importance').forEach(x=>x.value='生活維持に重要');
+  document.querySelectorAll('.purpose').forEach(x=>x.value='未選択');
+  document.getElementById('copyStatus').textContent='';
+  updateStep1Button();go(1);
+}
+
+radioChoices('previousLevels','previous');
+radioChoices('newLevels','next');
+renderServices();
+
+document.querySelectorAll('input[name="application"],input[name="previous"],input[name="next"]').forEach(x=>x.addEventListener('change',updateStep1Button));
+document.getElementById('toStep2').addEventListener('click',()=>go(2));
+document.getElementById('back1').addEventListener('click',()=>go(1));
+document.getElementById('showResult').addEventListener('click',()=>{buildResult();go(3)});
+document.getElementById('back2').addEventListener('click',()=>go(2));
+document.getElementById('again').addEventListener('click',resetAll);
+document.getElementById('resetBtn').addEventListener('click',resetAll);
+document.getElementById('copyMemo').addEventListener('click',()=>copyText(document.getElementById('memoText').textContent,'短いメモをコピーしました'));
+document.getElementById('copySummary').addEventListener('click',()=>copyText(state.summary,'確認内容をコピーしました'));
+</script>
+</body>
+</html>
